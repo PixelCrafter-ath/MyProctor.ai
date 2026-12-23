@@ -1,0 +1,249 @@
+{% extends 'professor_dashboard.html' %}
+{% block body %}
+{% from "includes/_formhelpers.html" import render_field %}
+<div class="row align-items-center d-flex  justify-content-center">
+  <div class="col-12 mb-4">
+      <div class="card border-light shadow-sm components-section align-items-center d-flex  justify-content-center">
+          <div class="card-body align-items-center d-flex justify-content-center">     
+              <div class="row mb-4">
+                  <div class="col-lg-12 col-sm-16">
+                    <h3 class="h3 text-center">CREATE EXAM [SUBJECTIVE]</h3>  
+                  </div>
+                  <div class="card-body">
+                              <form method="POST" action="" enctype="multipart/form-data">
+                                <div class="mb-4">
+                                  <div class="form-group">
+                                    {{ form.csrf_token }}
+      {{render_field(form.subject, class="form-control")}}
+    </div>
+    <div class="form-group">
+      {{render_field(form.topic, class="form-control")}}
+    </div>
+    
+    <!-- AI Question Generator Panel for Subjective -->
+    <div class="card border-primary mb-3">
+      <div class="card-header bg-primary text-white" style="cursor: pointer;" onclick="toggleAIPanel()">
+        <h5 class="mb-0"><i class="fas fa-robot"></i> 🤖 Generate Subjective Questions with AI <span id="ai-panel-icon" class="float-right">▼</span></h5>
+      </div>
+      <div class="card-body" id="ai-panel" style="display: none;">
+        <div class="form-group">
+          <label for="ai-topic">Topic/Subject for AI Generation:</label>
+          <input type="text" id="ai-topic" class="form-control" placeholder="e.g., Python Programming, Machine Learning, Database Systems">
+        </div>
+        <div class="form-group">
+          <label for="ai-num-questions">Number of Questions:</label>
+          <input type="number" id="ai-num-questions" class="form-control" value="5" min="1" max="20">
+        </div>
+        <div class="form-group">
+          <label for="ai-difficulty">Difficulty Level:</label>
+          <select id="ai-difficulty" class="form-control">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <!-- FIXED: explicit type="button" prevents form submit on click -->
+        <button type="button" id="ai-generate-btn" class="btn btn-primary" onclick="generateAIQuestions()">
+          <i class="fas fa-magic"></i> Generate with AI
+        </button>
+        
+        <div id="ai-loading" style="display: none;" class="mt-3">
+          <div class="alert alert-info">
+            <i class="fas fa-spinner fa-spin"></i> Generating questions with AI... Please wait...
+          </div>
+        </div>
+        
+        <div id="ai-preview" style="display: none;" class="mt-3">
+          <h6>Generated Questions Preview:</h6>
+          <div id="ai-questions-table" class="table-responsive"></div>
+          <button type="button" id="ai-add-btn" class="btn btn-success mt-2" onclick="addAIToTest()">
+            <i class="fas fa-plus-circle"></i> Add to Test
+          </button>
+        </div>
+        
+        <!-- FIXED: hidden field stores JSON, not CSV -->
+        <input type="hidden" id="ai-questions-data" name="ai_questions_data">
+      </div>
+    </div>
+    <!-- End AI Question Generator Panel -->
+    <div class="row">
+      <div class="form-group col-6">
+        {{render_field(form.start_date, class="form-control")}}
+      </div>
+      <div class="form-group col-6">
+        {{render_field(form.start_time, class="form-control")}}
+      </div>
+    </div>
+    <div class="row">
+      <div class="form-group col-6">
+        {{render_field(form.end_date, class="form-control")}}
+      </div>
+      <div class="form-group col-6">
+        {{render_field(form.end_time, class="form-control")}}
+      </div>
+    </div>
+    <div class="form-group">
+      {{render_field(form.password, class="form-control")}}
+    </div>
+    <div class="form-group">
+    	{{form.hidden_tag()}}
+        {{render_field(form.doc, class="form-control")}}
+        <small class="form-text text-muted">Upload a CSV with columns: qid, q, marks &mdash; OR use AI generation above.</small>
+        <a href="static/questions/subjectiveexam.csv" class="btn btn-primary" style="margin-top: 10px;">Download Template</a>
+    </div>
+    <div class="form-group">
+      {{render_field(form.duration, class="form-control")}}
+    </div>
+    <div class="form-group">
+      {{render_field(form.proctor_type)}}
+    </div>
+    <p><input type="submit" class="btn btn-primary" value="Create Exam"></p>
+  </form>
+  </div>
+</div>
+</div>
+</div>
+  </div>
+</div>
+
+<!-- FIXED: Script is inside the body block so it executes correctly -->
+<script>
+console.log('[create_test_lqa] Page loaded. AI generation scripts are active.');
+
+// Toggle AI Panel visibility
+function toggleAIPanel() {
+  console.log('[toggleAIPanel] called');
+  var panel = document.getElementById('ai-panel');
+  var icon = document.getElementById('ai-panel-icon');
+  if (panel.style.display === 'none') {
+    panel.style.display = 'block';
+    icon.textContent = '▲';
+    console.log('[toggleAIPanel] Panel opened');
+  } else {
+    panel.style.display = 'none';
+    icon.textContent = '▼';
+    console.log('[toggleAIPanel] Panel closed');
+  }
+}
+
+// Store generated questions as JS array
+var generatedQuestions = [];
+
+// FIXED: Generate AI Questions - fetches from /api/generate_subjective_questions
+async function generateAIQuestions() {
+  console.log('[generateAIQuestions] Button clicked');
+  
+  var topic = document.getElementById('ai-topic').value.trim();
+  var numQuestions = parseInt(document.getElementById('ai-num-questions').value);
+  var difficulty = document.getElementById('ai-difficulty').value;
+  
+  console.log('[generateAIQuestions] Inputs:', {topic: topic, numQuestions: numQuestions, difficulty: difficulty});
+  
+  if (!topic) {
+    alert('Please enter a topic/subject for question generation.');
+    return;
+  }
+  
+  if (isNaN(numQuestions) || numQuestions < 1 || numQuestions > 20) {
+    alert('Number of questions must be between 1 and 20.');
+    return;
+  }
+  
+  // Show loading, hide preview, disable button
+  document.getElementById('ai-loading').style.display = 'block';
+  document.getElementById('ai-preview').style.display = 'none';
+  var genBtn = document.getElementById('ai-generate-btn');
+  genBtn.disabled = true;
+  genBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+  
+  try {
+    console.log('[generateAIQuestions] POSTing to /api/generate_subjective_questions...');
+    var response = await fetch('/api/generate_subjective_questions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: topic,
+        subject: topic,
+        num_questions: numQuestions,
+        difficulty: difficulty
+      })
+    });
+    
+    console.log('[generateAIQuestions] HTTP status:', response.status);
+    var data = await response.json();
+    console.log('[generateAIQuestions] Response JSON:', data);
+    
+    if (response.ok && data.success) {
+      generatedQuestions = data.questions;
+      console.log('[generateAIQuestions] SUCCESS - Got', generatedQuestions.length, 'questions');
+      displayAIQuestions(generatedQuestions);
+    } else {
+      var errMsg = (data && data.error) ? data.error : 'Failed to generate questions. Please try again.';
+      console.error('[generateAIQuestions] API returned error:', errMsg);
+      alert('Error from server: ' + errMsg);
+    }
+  } catch (err) {
+    console.error('[generateAIQuestions] Fetch/network error:', err);
+    alert('Network error: ' + err.message + '\nCheck your internet connection and try again.');
+  } finally {
+    document.getElementById('ai-loading').style.display = 'none';
+    genBtn.disabled = false;
+    genBtn.innerHTML = '<i class="fas fa-magic"></i> Generate with AI';
+    console.log('[generateAIQuestions] Done.');
+  }
+}
+
+// Display questions in a preview table
+function displayAIQuestions(questions) {
+  console.log('[displayAIQuestions] Rendering', questions.length, 'questions');
+  var container = document.getElementById('ai-questions-table');
+  
+  var html = '<table class="table table-bordered table-sm">';
+  html += '<thead class="thead-light"><tr><th>#</th><th>Question</th><th>Marks</th></tr></thead><tbody>';
+  
+  for (var i = 0; i < questions.length; i++) {
+    var q = questions[i];
+    html += '<tr>';
+    html += '<td>' + (i + 1) + '</td>';
+    html += '<td>' + escapeHtml(q.question) + '</td>';
+    html += '<td>' + q.marks + '</td>';
+    html += '</tr>';
+  }
+  
+  html += '</tbody></table>';
+  container.innerHTML = html;
+  document.getElementById('ai-preview').style.display = 'block';
+  console.log('[displayAIQuestions] Preview table rendered successfully');
+}
+
+// FIXED: Store questions as JSON string in hidden field (Flask reads with json.loads)
+function addAIToTest() {
+  console.log('[addAIToTest] called, questions count:', generatedQuestions.length);
+  
+  if (!generatedQuestions || generatedQuestions.length === 0) {
+    alert('No questions to add. Please generate questions first.');
+    return;
+  }
+  
+  var jsonData = JSON.stringify(generatedQuestions);
+  document.getElementById('ai-questions-data').value = jsonData;
+  
+  console.log('[addAIToTest] Stored JSON in hidden field:', jsonData.substring(0, 150) + '...');
+  
+  var addBtn = document.getElementById('ai-add-btn');
+  addBtn.innerHTML = '<i class="fas fa-check-circle"></i> Added! (' + generatedQuestions.length + ' questions)';
+  addBtn.classList.remove('btn-success');
+  addBtn.classList.add('btn-secondary');
+  addBtn.disabled = true;
+  
+  alert('✅ ' + generatedQuestions.length + ' AI questions staged! Now fill in the exam details and click "Create Exam".');
+}
+
+// Utility: safe HTML escaping
+function escapeHtml(text) {
+  var div = document.createElement('div');
+  div.textContent = String(text);
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

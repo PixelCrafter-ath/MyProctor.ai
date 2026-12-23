@@ -1,0 +1,8 @@
+{
+    "name": "MyProctor.ai",
+    "short_name": "MyProctor",
+    "icons": [],
+    "theme_color": "#ffffff",
+    "background_color": "#ffffff",
+    "display": "standalone"
+}

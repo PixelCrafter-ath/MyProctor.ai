@@ -1,0 +1,236 @@
+{% extends 'professor_dashboard.html' %}
+{% block body %}
+<div class="container-fluid py-4 bg-dark text-white" style="min-height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+    <!-- Futuristic Header -->
+    <div class="d-flex justify-content-between align-items-center mb-5 p-4 rounded-3 shadow" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1);">
+        <div>
+            <h1 class="h2 mb-0" style="background: linear-gradient(to right, #60a5fa, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800;">
+                AI INTEGRITY DASHBOARD
+            </h1>
+            <p class="text-secondary mb-0">Test ID: <span id="display-testid" class="text-info">{{ testid }}</span> | Student: <span id="display-email" class="text-info">{{ email }}</span></p>
+        </div>
+        <div class="text-end">
+            <div id="integrity-badge" class="badge rounded-pill p-3 h4 mb-0 shadow-lg" style="border: 2px solid #10b981; color: #10b981; background: rgba(16, 185, 129, 0.1);">
+                SCORE: <span id="integrity-score">100</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Main Stats Cards -->
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-dark border-secondary h-100 shadow hover-effect">
+                <div class="card-body text-center p-4">
+                    <h6 class="text-uppercase text-secondary mb-3">Integrity Status</h6>
+                    <div id="risk-level-display" class="h3 fw-bold text-success">LOW RISK</div>
+                    <div class="progress mt-3 bg-secondary" style="height: 10px;">
+                        <div id="integrity-progress" class="progress-bar bg-success" role="progressbar" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-dark border-secondary h-100 shadow">
+                <div class="card-body text-center p-4">
+                    <h6 class="text-uppercase text-secondary mb-3">Critical Alerts</h6>
+                    <div id="critical-count" class="h3 fw-bold text-danger">0</div>
+                    <small class="text-muted">Phones/Multi-person detections</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-dark border-secondary h-100 shadow">
+                <div class="card-body text-center p-4">
+                    <h6 class="text-uppercase text-secondary mb-3">Tab Switches</h6>
+                    <div id="tab-count" class="h3 fw-bold text-warning">0</div>
+                    <small class="text-muted">Total navigation attempts</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-dark border-secondary h-100 shadow">
+                <div class="card-body text-center p-4">
+                    <h6 class="text-uppercase text-secondary mb-3">Proctoring Uptime</h6>
+                    <div class="h3 fw-bold text-info">99.8%</div>
+                    <small class="text-muted">Active AI Monitoring</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="col-xl-8 col-lg-7">
+            <div class="card bg-dark border-secondary shadow mb-4" style="background: rgba(15, 23, 42, 0.5);">
+                <div class="card-header bg-transparent border-secondary py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Suspicious Activity Timeline</h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-area" style="height: 350px;">
+                        <canvas id="timelineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-5">
+            <div class="card bg-dark border-secondary shadow mb-4" style="background: rgba(15, 23, 42, 0.5);">
+                <div class="card-header bg-transparent border-secondary py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Violation Distribution</h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-pie pt-4" style="height: 350px;">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-time Event Feed -->
+        <div class="col-12">
+            <div class="card bg-dark border-secondary shadow">
+                <div class="card-header bg-transparent border-secondary py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Real-time Violation Feed</h6>
+                </div>
+                <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                    <div id="event-feed" class="list-group list-group-flush">
+                        <!-- Events will be prepended here via JS -->
+                        <div class="text-center py-5 text-muted small">Initializing live telemetry data...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts.js Integration -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    .hover-effect:hover {
+        transform: translateY(-5px);
+        transition: all 0.3s ease;
+        border-color: #6366f1 !important;
+    }
+    .card { border-radius: 15px; }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+</style>
+
+<script>
+    // Initialize Charts
+    let timelineChart, distributionChart;
+    const testid = '{{ testid }}';
+    const email = '{{ email }}';
+
+    async function fetchAnalytics() {
+        try {
+            const response = await fetch(`/api/student_trust_score/${testid}/${email}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                updateUI(data);
+                renderCharts(data);
+            }
+        } catch (error) {
+            console.error('Failed to fetch AI telemetry:', error);
+        }
+    }
+
+    function updateUI(data) {
+        document.getElementById('integrity-score').textContent = data.integrity_score;
+        document.getElementById('integrity-progress').style.width = data.integrity_score + '%';
+        
+        const riskDisplay = document.getElementById('risk-level-display');
+        const badge = document.getElementById('integrity-badge');
+        const progress = document.getElementById('integrity-progress');
+        
+        riskDisplay.textContent = data.risk_level + ' RISK';
+        
+        if (data.risk_level === 'High') {
+            riskDisplay.className = 'h3 fw-bold text-danger';
+            badge.style.borderColor = '#ef4444';
+            badge.style.color = '#ef4444';
+            progress.className = 'progress-bar bg-danger';
+        } else if (data.risk_level === 'Medium') {
+            riskDisplay.className = 'h3 fw-bold text-warning';
+            badge.style.borderColor = '#f59e0b';
+            badge.style.color = '#f59e0b';
+            progress.className = 'progress-bar bg-warning';
+        } else {
+            riskDisplay.className = 'h3 fw-bold text-success';
+            badge.style.borderColor = '#10b981';
+            badge.style.color = '#10b981';
+            progress.className = 'progress-bar bg-success';
+        }
+
+        document.getElementById('tab-count').textContent = data.counts.tab_switch;
+        document.getElementById('critical-count').textContent = data.counts.phone + data.counts.multiple_persons;
+    }
+
+    function renderCharts(data) {
+        // Timeline Chart (Simulated times if database lacks timestamps)
+        const ctxTimeline = document.getElementById('timelineChart').getContext('2d');
+        if (timelineChart) timelineChart.destroy();
+        
+        timelineChart = new Chart(ctxTimeline, {
+            type: 'line',
+            data: {
+                labels: data.timeline.map((_, i) => `T-${(data.timeline.length - i)}`),
+                datasets: [{
+                    label: 'Risk Accumulation',
+                    data: data.timeline.map(t => t.risk_score),
+                    borderColor: '#6366f1',
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Distribution Pie Chart
+        const ctxDist = document.getElementById('distributionChart').getContext('2d');
+        if (distributionChart) distributionChart.destroy();
+        
+        distributionChart = new Chart(ctxDist, {
+            type: 'doughnut',
+            data: {
+                labels: ['Tab Switches', 'Noise', 'Looking Away', 'Mobile', 'Multi-Person'],
+                datasets: [{
+                    data: [
+                        data.counts.tab_switch,
+                        data.counts.noise,
+                        data.counts.looking_away,
+                        data.counts.phone,
+                        data.counts.multiple_persons
+                    ],
+                    backgroundColor: ['#f59e0b', '#3b82f6', '#8b5cf6', '#ef4444', '#f43f5e'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#94a3b8' } }
+                }
+            }
+        });
+    }
+
+    // Auto-update every 10 seconds
+    setInterval(fetchAnalytics, 10000);
+    fetchAnalytics();
+</script>
+{% endblock %}

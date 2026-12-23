@@ -1,0 +1,45 @@
+{% extends 'professor_dashboard.html' %}
+{% block body %}
+
+<style>
+  /* Sidebar highlight animation */
+  @keyframes pulse-sidebar {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0, 123, 255, 0.7); }
+    50% { box-shadow: 0 0 0 10px rgba(0, 123, 255, 0); }
+  }
+  .sidebar-highlight {
+    animation: pulse-sidebar 2s infinite;
+  }
+</style>
+
+<div class="container">
+    <div class="col-12 d-flex align-items-center justify-content-center">
+        <div class="bg-white shadow-soft border rounded border-light p-4 p-lg-5 w-100 fmxw-650">
+            <center><lottie-player src="https://assets1.lottiefiles.com/packages/lf20_wEt2nn.json"  background="transparent"  speed="1"  style="width: 500px; height: 300px;"  loop  autoplay></lottie-player></center>
+            <div class="text-center text-md-center mb-4 mt-md-0">
+                <h4 class="mb-0 4">Welcome to MyProctor.ai</h4>
+                <br>
+                <h1 class="mb-0 h3">Hi, Professor: {{session.name}}</h1>
+                <br>
+                <div class="alert alert-info mt-3">
+                    <strong>📚 Quick Start:</strong> Click <strong>"Create Exam"</strong> in the left sidebar to create your first exam!
+                    <br><br>
+                    <strong>📋 Steps:</strong>
+                    <ol class="text-start mt-2">
+                        <li>Look at the <strong>left sidebar</strong> (dark panel)</li>
+                        <li>Click <strong>"Create Exam"</strong> to expand options</li>
+                        <li>Choose: <strong>Objective</strong>, <strong>Subjective</strong>, or <strong>Practical</strong></li>
+                    </ol>
+                </div>
+            </div>
+            </div>
+    </div>
+    </div>
+    
+    <!-- Mobile hint -->
+    <div class="d-md-none text-center mt-3">
+        <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu">
+            <span class="fas fa-bars"></span> Open Menu
+        </button>
+    </div>
+{% endblock %}

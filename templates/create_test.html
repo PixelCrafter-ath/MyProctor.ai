@@ -1,0 +1,296 @@
+{% extends 'professor_dashboard.html' %}
+{% block body %}
+{% from "includes/_formhelpers.html" import render_field %}
+<div class="row align-items-center d-flex  justify-content-center">
+  <div class="col-12 mb-4">
+      <div class="card border-light shadow-sm components-section align-items-center d-flex  justify-content-center">
+          <div class="card-body align-items-center d-flex justify-content-center">     
+              <div class="row mb-4">
+                  <div class="col-lg-12 col-sm-16">
+                    <h3 class="h3 text-center">CREATE EXAM [OBJECTIVE]</h3>  
+                  </div>
+                  <div class="card-body">
+                              <form method="POST" action="" enctype="multipart/form-data">
+                                <div class="mb-4">
+                                  <div class="form-group">
+      {{render_field(form.subject, class="form-control")}}
+    </div>
+    <div class="form-group">
+      {{ form.csrf_token }}
+      {{render_field(form.topic, class="form-control")}}
+    </div>
+    <div class="row">
+      <div class="form-group col-6">
+        {{render_field(form.start_date, class="form-control")}}
+      </div>
+      <div class="form-group col-6">
+        {{render_field(form.start_time, class="form-control")}}
+      </div>
+    </div>
+    <div class="row">
+      <div class="form-group col-6">
+        {{render_field(form.end_date, class="form-control")}}
+      </div>
+      <div class="form-group col-6">
+        {{render_field(form.end_time, class="form-control")}}
+      </div>
+    </div>
+    <div class="form-group">
+      {{render_field(form.password, class="form-control")}}
+    </div>
+    
+    <!-- AI Question Generator Panel -->
+    <div class="form-group">
+      <div class="card border-info">
+        <div class="card-header bg-info text-white" style="cursor: pointer;" onclick="toggleAIPanel()">
+          <h5 class="mb-0">
+            <i class="fas fa-robot"></i> Generate Questions with AI
+            <span class="float-right" id="ai-panel-icon">▼</span>
+          </h5>
+        </div>
+        <div class="card-body" id="ai-panel" style="display: none;">
+          <div class="row">
+            <div class="col-md-4">
+              <div class="form-group">
+                <label>Topic/Subject for AI</label>
+                <input type="text" id="ai-topic" class="form-control" placeholder="e.g., Python Programming, Mathematics">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label>Number of Questions</label>
+                <input type="number" id="ai-num-questions" class="form-control" value="10" min="1" max="50">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label>Difficulty Level</label>
+                <select id="ai-difficulty" class="form-control">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <div class="form-group">
+                <label>&nbsp;</label>
+                <button type="button" class="btn btn-info btn-block" onclick="generateAIQuestions()" id="ai-generate-btn">
+                  <i class="fas fa-magic"></i> Generate
+                </button>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Loading Spinner -->
+          <div id="ai-loading" style="display: none;" class="text-center py-3">
+            <div class="spinner-border text-info" role="status">
+              <span class="sr-only">Loading...</span>
+            </div>
+            <p class="mt-2">Generating questions with AI... Please wait.</p>
+          </div>
+          
+          <!-- AI Questions Preview Table -->
+          <div id="ai-preview" style="display: none;" class="mt-3">
+            <h6>Generated Questions Preview</h6>
+            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+              <table class="table table-sm table-bordered" id="ai-questions-table">
+                <thead class="thead-light">
+                  <tr>
+                    <th>#</th>
+                    <th>Question</th>
+                    <th>A</th>
+                    <th>B</th>
+                    <th>C</th>
+                    <th>D</th>
+                    <th>Answer</th>
+                    <th>Marks</th>
+                  </tr>
+                </thead>
+                <tbody id="ai-questions-body">
+                </tbody>
+              </table>
+            </div>
+            <button type="button" class="btn btn-success btn-block mt-2" onclick="addAIToTest()" id="ai-add-btn">
+              <i class="fas fa-plus-circle"></i> Add to Test
+            </button>
+          </div>
+          
+          <!-- Hidden field to store AI questions -->
+          <input type="hidden" id="ai-questions-data" name="ai_questions_data">
+        </div>
+      </div>
+    </div>
+    <!-- End AI Question Generator Panel -->
+    
+    <div class="form-group">
+      {{render_field(form.doc, class="form-control")}}
+        <a href="static/questions/objectiveexam.csv" class="btn btn-primary" style="margin-top: 10px;">Download Template</a>
+    </div>
+    <div class="form-group">
+      {{render_field(form.duration, class="form-control")}}
+    </div>
+    <div class="form-group">
+      {{render_field(form.neg_mark, class="form-control")}}
+    </div>
+    <div class="form-group">
+      {{render_field(form.calc)}}
+    </div>
+    <div>
+      {{render_field(form.proctor_type)}}
+    </div>
+    <p><input type="submit" class="btn btn-primary" value="Create Exam"></p>
+  </form>
+  </div>
+</div>
+</div>
+</div>
+  </div>
+</div>
+
+<script>
+// Toggle AI Panel
+function toggleAIPanel() {
+  const panel = document.getElementById('ai-panel');
+  const icon = document.getElementById('ai-panel-icon');
+  if (panel.style.display === 'none') {
+    panel.style.display = 'block';
+    icon.textContent = '▲';
+  } else {
+    panel.style.display = 'none';
+    icon.textContent = '▼';
+  }
+}
+
+// Store generated questions
+let generatedQuestions = [];
+
+// Generate AI Questions
+async function generateAIQuestions() {
+  const topic = document.getElementById('ai-topic').value.trim();
+  const numQuestions = parseInt(document.getElementById('ai-num-questions').value);
+  const difficulty = document.getElementById('ai-difficulty').value;
+  
+  if (!topic) {
+    alert('Please enter a topic/subject');
+    return;
+  }
+  
+  if (numQuestions < 1 || numQuestions > 50) {
+    alert('Number of questions must be between 1 and 50');
+    return;
+  }
+  
+  // Show loading, hide preview
+  document.getElementById('ai-loading').style.display = 'block';
+  document.getElementById('ai-preview').style.display = 'none';
+  document.getElementById('ai-generate-btn').disabled = true;
+  
+  try {
+    const response = await fetch('/api/generate_objective_questions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        topic: topic,
+        subject: topic,
+        num_questions: numQuestions,
+        difficulty: difficulty
+      })
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok && data.success) {
+      generatedQuestions = data.questions;
+      displayAIQuestions(generatedQuestions);
+    } else {
+      alert('Error: ' + (data.error || 'Failed to generate questions'));
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Network error: ' + error.message);
+  } finally {
+    document.getElementById('ai-loading').style.display = 'none';
+    document.getElementById('ai-generate-btn').disabled = false;
+  }
+}
+
+// Display AI Questions in Preview Table
+function displayAIQuestions(questions) {
+  const tbody = document.getElementById('ai-questions-body');
+  tbody.innerHTML = '';
+  
+  questions.forEach((q, index) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${index + 1}</td>
+      <td>${escapeHtml(q.question)}</td>
+      <td>${escapeHtml(q.a)}</td>
+      <td>${escapeHtml(q.b)}</td>
+      <td>${escapeHtml(q.c)}</td>
+      <td>${escapeHtml(q.d)}</td>
+      <td><strong>${q.ans.toUpperCase()}</strong></td>
+      <td>${q.marks}</td>
+    `;
+    tbody.appendChild(row);
+  });
+  
+  document.getElementById('ai-preview').style.display = 'block';
+}
+
+// Add AI Questions to Test
+function addAIToTest() {
+  if (generatedQuestions.length === 0) {
+    alert('No questions to add');
+    return;
+  }
+  
+  // Convert to CSV format
+  let csvContent = 'Question,Option A,Option B,Option C,Option D,Correct Answer,Marks\n';
+  
+  generatedQuestions.forEach(q => {
+    const row = [
+      escapeCSV(q.question),
+      escapeCSV(q.a),
+      escapeCSV(q.b),
+      escapeCSV(q.c),
+      escapeCSV(q.d),
+      q.ans,
+      q.marks
+    ].join(',');
+    csvContent += row + '\n';
+  });
+  
+  // Store in hidden field
+  document.getElementById('ai-questions-data').value = csvContent;
+  
+  // Show success message with visual feedback
+  const addBtn = document.getElementById('ai-add-btn');
+  addBtn.innerHTML = '<i class="fas fa-check-circle"></i> Questions Added! (' + generatedQuestions.length + ' questions)';
+  addBtn.classList.remove('btn-success');
+  addBtn.classList.add('btn-secondary');
+  addBtn.disabled = true;
+  
+  console.log('AI Questions stored in hidden field:', csvContent.length, 'bytes');
+}
+
+// Utility: Escape HTML
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// Utility: Escape CSV field
+function escapeCSV(field) {
+  const str = String(field);
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  return str;
+}
+</script>
+
+{% endblock %}

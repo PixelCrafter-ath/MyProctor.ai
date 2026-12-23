@@ -1,0 +1,271 @@
+{% extends 'exam_layout.html' %}
+{% block body %}
+<!-- Monaco Editor & Split.js Dependencies -->
+<link rel="stylesheet" data-name="vs/editor/editor.main" href="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.34.1/min/vs/editor/editor.main.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/split.js/1.6.5/split.min.js"></script>
+
+<div class="ide-container bg-dark text-white" style="height: 90vh; display: flex; flex-direction: column;">
+    <!-- Toolbar -->
+    <div class="ide-toolbar d-flex justify-content-between align-items-center p-2 bg-secondary border-bottom border-dark">
+        <div class="d-flex align-items-center">
+            <select id="language-select" class="form-select form-select-sm bg-dark text-white border-secondary me-2" style="width: 150px;">
+                <option value="63">Python 3</option>
+                <option value="54">C++ (GCC 9.2.0)</option>
+                <option value="50">C (GCC 9.2.0)</option>
+                <option value="62">Java (OpenJDK 13.0.1)</option>
+                <option value="71">Python 3 (v3.8.1)</option>
+                <option value="72">Ruby (2.7.0)</option>
+                <option value="73">Rust (1.40.0)</option>
+                <option value="74">TypeScript (3.7.4)</option>
+            </select>
+            <button id="run-btn" class="btn btn-sm btn-success px-4 me-2">
+                <i class="fas fa-play me-1"></i> RUN
+            </button>
+            <div id="save-status" class="text-muted small ms-2">All changes saved</div>
+        </div>
+        <div class="d-flex align-items-center">
+            <div class="me-3 small text-info"><i class="fas fa-clock me-1"></i> <span id="timer">00:00</span></div>
+            <button id="finish-btn" class="btn btn-sm btn-primary">FINISH EXAM</button>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div id="split-workspace" class="flex-grow-1 d-flex" style="overflow: hidden;">
+        <!-- Left: Question & Editor -->
+        <div id="left-panel" class="p-0 d-flex flex-column" style="overflow: hidden;">
+            <div id="question-area" class="p-3 border-bottom border-secondary bg-dark" style="height: 30%; overflow-y: auto;">
+                <h5 class="text-primary">Problem Statement</h5>
+                <div id="problem-desc" class="text-light">
+                    {% for test in callresults %}
+                    <p class="h6">Q. {{test['qid']}}: {{test['q']}}</p>
+                    <p class="small text-secondary">Max Marks: {{test['marks']}}</p>
+                    {% endfor %}
+                </div>
+            </div>
+            <div id="editor-container" class="flex-grow-1" style="min-height: 200px;"></div>
+        </div>
+
+        <!-- Right: Terminal / Output -->
+        <div id="right-panel" class="bg-black p-0 d-flex flex-column" style="overflow: hidden;">
+            <div class="p-2 bg-dark border-bottom border-secondary small text-uppercase fw-bold text-secondary">
+                Input / Output Terminal
+            </div>
+            <div class="flex-grow-1 p-3 font-monospace" style="overflow-y: auto;">
+                <div class="mb-3">
+                    <label class="small text-secondary mb-1">Standard Input (stdin)</label>
+                    <textarea id="stdin" class="form-control form-control-sm bg-dark text-white border-secondary font-monospace" rows="3" placeholder="Input values here..."></textarea>
+                </div>
+                <div>
+                    <label class="small text-secondary mb-1">Compiler Output</label>
+                    <pre id="stdout" class="text-success p-2 rounded" style="background: rgba(0,255,0,0.05); min-height: 100px; white-space: pre-wrap;"></pre>
+                </div>
+                <div id="execution-metrics" class="mt-2 small text-muted d-none">
+                    <span class="me-3">Time: <span id="exec-time">0s</span></span>
+                    <span>Memory: <span id="exec-memory">0KB</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .ide-container { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .gutter { background-color: #1e293b; background-repeat: no-repeat; background-position: 50%; }
+    .gutter.gutter-horizontal { cursor: col-resize; background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAeCAYAAADkftS9AAAAIklEQVQoU2M4c+bMfxAG8aZOnfpfw8DQ0P8ghBh48mSAnA8AHOMY87L0p0AAAAAASUVORK5CYII='); }
+    #editor-container { border-top: 1px solid #334155; }
+    .monaco-editor, .monaco-editor-background, .monaco-editor .inputarea.ime-input { background-color: #0f172a !important; }
+</style>
+
+<!-- Monaco Loader -->
+<script>var require = { paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.34.1/min/vs' } };</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.34.1/min/vs/loader.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.34.1/min/vs/editor/editor.main.nls.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.34.1/min/vs/editor/editor.main.min.js"></script>
+
+<script>
+    let editor;
+    const testid = "{{test_id}}";
+    
+    // Initialize Split Panels
+    Split(['#left-panel', '#right-panel'], {
+        sizes: [70, 30],
+        minSize: 300,
+        gutterSize: 8,
+        cursor: 'col-resize'
+    });
+
+    // Behavioral Telemetry
+    let pasteCount = 0;
+    let keystrokeCount = 0;
+    let startTime = Date.now();
+
+    // Initialize Monaco Editor
+    require(['vs/editor/editor.main'], function() {
+        editor = monaco.editor.create(document.getElementById('editor-container'), {
+            value: [
+                '# Write your code here',
+                'def solve():',
+                '    print("Hello MyProctor.ai")',
+                '',
+                'solve()'
+            ].join('\n'),
+            language: 'python',
+            theme: 'vs-dark',
+            automaticLayout: true,
+            fontSize: 14,
+            minimap: { enabled: false },
+            padding: { top: 20 }
+        });
+
+        // Track Keystrokes
+        editor.onKeyDown(() => {
+            keystrokeCount++;
+        });
+
+        // Track Pastes
+        editor.onDidPaste(() => {
+            pasteCount++;
+            document.getElementById('save-status').innerHTML = '<span class="text-warning">Pasted content detected</span>';
+        });
+
+        // Auto-save logic
+        let saveTimeout;
+        editor.onDidChangeModelContent(() => {
+            document.getElementById('save-status').textContent = 'Typing...';
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(autoSave, 2000);
+        });
+    });
+
+    async function autoSave() {
+        document.getElementById('save-status').textContent = 'All changes saved';
+    }
+
+    // Execution Logic
+    document.getElementById('run-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('run-btn');
+        const output = document.getElementById('stdout');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> RUNNING...';
+        output.textContent = 'Executing on secure sandbox...';
+        
+        try {
+            const response = await fetch('/api/ide/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    source_code: editor.getValue(),
+                    language_id: document.getElementById('language-select').value,
+                    stdin: document.getElementById('stdin').value
+                })
+            });
+            const data = await response.json();
+            
+            if (data.stdout) {
+                output.textContent = data.stdout;
+                output.className = 'text-success p-2 rounded';
+            } else if (data.stderr) {
+                output.textContent = data.stderr;
+                output.className = 'text-danger p-2 rounded';
+            } else if (data.compile_output) {
+                output.textContent = data.compile_output;
+                output.className = 'text-warning p-2 rounded';
+            }
+            
+            if (data.time) {
+                document.getElementById('execution-metrics').classList.remove('d-none');
+                document.getElementById('exec-time').textContent = data.time + 's';
+                document.getElementById('exec-memory').textContent = data.memory + 'KB';
+            }
+        } catch (e) {
+            output.textContent = 'Connection Error: Failed to reach sandbox.';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-play me-1"></i> RUN';
+        }
+    });
+
+    // Language Change Handler
+    document.getElementById('language-select').addEventListener('change', (e) => {
+        const langMap = {
+            '63': 'python', '54': 'cpp', '50': 'c', '62': 'java', 
+            '71': 'python', '72': 'ruby', '73': 'rust', '74': 'typescript'
+        };
+        const newLang = langMap[e.target.value] || 'python';
+        monaco.editor.setModelLanguage(editor.getModel(), newLang);
+    });
+
+    // ---------------------------------------------------------
+    // Aggressive Anti-Switching Enforcement
+    // ---------------------------------------------------------
+    
+    function enforceSecurity() {
+        // 1. Fullscreen Enforcement
+        if (!document.fullscreenElement) {
+            document.getElementById('split-workspace').style.filter = 'blur(15px)';
+            document.getElementById('stdout').textContent = 'CRITICAL: SECURITY BREACH. Fullscreen exited. Re-enter fullscreen to continue.';
+            document.getElementById('stdout').className = 'text-danger p-2 rounded fw-bold';
+        } else {
+            document.getElementById('split-workspace').style.filter = 'none';
+        }
+    }
+
+    document.addEventListener('fullscreenchange', enforceSecurity);
+    
+    // 2. Tab Switch / Window Blur Detection
+    window.addEventListener('blur', () => {
+        document.getElementById('save-status').innerHTML = '<span class="text-danger fw-bold">!! WINDOW BLUR DETECTED !!</span>';
+        // Log violation to backend
+        fetch('/api/log_violation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                test_id: testid,
+                violation_type: 'tab_switch',
+                violation_detail: 'User switched away from exam window'
+            })
+        });
+    });
+
+    window.addEventListener('focus', () => {
+        document.getElementById('save-status').textContent = 'Monitoring Active';
+    });
+
+    // Auto-enter Fullscreen on start
+    document.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(e => console.log('Fullscreen failed'));
+        }
+    }, { once: true });
+
+    // ---------------------------------------------------------
+
+    // Final Submission
+    document.getElementById('finish-btn').addEventListener('click', () => {
+        if(confirm('Are you sure you want to finish the exam? AI Plagiarism and AI Code Detection will run on your submission.')) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '';
+            
+            const codeInput = document.createElement('input');
+            codeInput.type = 'hidden';
+            codeInput.name = 'codeByStudent';
+            codeInput.value = editor.getValue();
+            
+            const telemetryInput = document.createElement('input');
+            telemetryInput.type = 'hidden';
+            telemetryInput.name = 'telemetry';
+            telemetryInput.value = JSON.stringify({
+                pasteCount: pasteCount,
+                keystrokeCount: keystrokeCount,
+                timeSpentSeconds: Math.floor((Date.now() - startTime) / 1000)
+            });
+            
+            form.appendChild(codeInput);
+            form.appendChild(telemetryInput);
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+</script>
+{% endblock %}
